@@ -86,8 +86,41 @@ Logged actions include `project.created`, `task.created`,
 `task.status_changed`, `task.comment_added`, `organization.member_invited`,
 `project.member_added/removed`, `milestone.created`.
 
+## Requirements (Phase 4)
+
+| Method & path | Who | Description |
+|---|---|---|
+| `GET/POST /projects/{id}/requirements/` | Member / manager to add | Requirements get auto IDs `REQ-001`, `REQ-002`, … per project. |
+| `GET/PATCH/DELETE /projects/{id}/requirements/{rid}/` | Member / manager to change | Every update bumps `version` by 1 and is logged. |
+| `POST /projects/{id}/requirements/{rid}/link-task/` | Project manager | `{"task_id": 12}` — same project only; duplicates rejected. |
+| `POST /projects/{id}/requirements/{rid}/unlink-task/` | Project manager | `{"task_id": 12}`. |
+| `GET /projects/{id}/traceability/` | Member | The matrix + summary: total, implemented, pending, requirements without tasks (orphan IDs listed), completion %. |
+
+## Risk analysis (Phase 4 — rule-based, explainable)
+
+| Method & path | Who | Description |
+|---|---|---|
+| `POST /projects/{id}/risk/analyze/` | Member | Computes the score from real rows and stores the assessment + one factor row per factor. Returns score, category, factors, problems, recommended actions. |
+| `GET /projects/{id}/risk/latest/` | Member | Newest assessment, or `{"assessment": null}` if none yet. |
+| `GET /projects/{id}/risk/history/` | Member | Every assessment, newest first. Weights in old snapshots never change. |
+| `GET/PATCH /organizations/{id}/risk-configuration/` | Member / admin or manager to change | Weights (must sum to 100) and Low/Medium thresholds. See `docs/risk-engine.md` for the formula. |
+
+## Workload (Phase 4 — recommends, never assigns)
+
+| Method & path | Who | Description |
+|---|---|---|
+| `GET /projects/{id}/workload/` | Member | Per-member workload: open tasks, assigned hours, capacity, free hours, completed / on-time counts. |
+| `POST /projects/{id}/workload/recommend/` | Project manager | `{"task_id": 12}` or `{"title", "estimated_hours", "required_skills": [...]}`. Returns the top 3 candidates (each stored as a pending recommendation) plus `excluded` developers who cannot fit the task. |
+| `GET /workload-recommendations/?project={id}` | Member | List recommendations for a project. |
+| `POST /workload-recommendations/{id}/approve/` | Project manager | Approves and — only now — assigns the task to the recommended developer. |
+| `POST /workload-recommendations/{id}/reject/` | Project manager | `{"reason": "..."}` — rejection and reason are stored. |
+
 ## Not in Phase 2
 
 Requirements, sprints, risk/workload intelligence, GitHub, AI sprint
 planning, reports and notifications arrive in Phases 4–5. Their
 endpoints are specified in `IMPLEMENTATION_PLAN.md` §5.3.
+
+> Phase 4 (done): requirements + traceability, risk and workload are
+> documented above. Still to come (Phase 5): sprints, GitHub, AI sprint
+> planning, reports, notifications.

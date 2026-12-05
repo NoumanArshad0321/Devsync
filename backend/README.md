@@ -52,19 +52,34 @@ Creates organisation "DevSync Demo", project "Website Redesign"
 all with password `DemoPass123!`: `admin`, `manager`, `dev1`, `dev2`.
 Safe to run twice.
 
+Phase 4 added a second demo project, **"Mobile App Launch"** — deliberately
+unhealthy so the risk dashboard has something real to show (7 of 9 open
+tasks overdue, 5 blocked, one developer at 40h/40h vs another at 2h/40h,
+all 4 dependencies delayed). Its hand-computed risk score is **66/100,
+Medium** — run `POST /projects/{id}/risk/analyze/` on it and check.
+The seed also adds requirements to both projects (including one orphan,
+REQ-004 "Payments are processed securely", with no linked task) and sets
+developer skills (`dev1`: python/django/react, `dev2`: react/typescript/design)
+used by the workload engine.
+
 ## Tests
 
 ```bash
 python manage.py test
 ```
 
-48 tests, all passing (verified 2026-12-05). They cover auth
+70 tests, all passing (verified 2026-12-05). They cover auth
 (register / login / wrong password / refresh / expired token /
 logout blacklist), organisations (invite permissions, non-member
 404), projects (manager-only creation, progress counts),
 tasks (status changes, permission denials), dependency cycle
-rejection, `actual_hours` aggregation from time entries, and the
-read-only activity log.
+rejection, `actual_hours` aggregation from time entries, the
+read-only activity log, requirements (sequential REQ-001 IDs,
+version bumps, linking, traceability counts, orphan detection),
+risk scoring (hand-computed scores incl. the plan §6.4 example
+38/100, empty project = 0, weight changes affect future
+assessments only), and workload (capacity overflow never
+recommended, approval creates the assignment, rejection stored).
 
 ## API
 
@@ -101,13 +116,29 @@ backend/
     accounts/      # User, UserProfile, Organization, memberships, JWT
     projects/      # Project, ProjectMember, Milestone
     tasks/         # Task, SubTask, TaskDependency, Comment, TimeEntry
+    requirements/  # (Phase 4) Requirement, TaskRequirement, traceability
+    intelligence/  # (Phase 4) risk engine, workload engine, recommendations
     common/        # ActivityLog, pagination, error shape, test helpers
   requirements.txt
   manage.py
 ```
 
+## Intelligence (Phase 4 — rule-based, explainable)
+
+- **Requirements:** `Requirement` (auto `REQ-001` IDs, version bumps on
+  change) linked to tasks via `TaskRequirement`; traceability matrix at
+  `GET /projects/{id}/traceability/`.
+- **Risk:** `Score = 30×Overdue + 25×Blocked + 20×Workload + 15×Sprint
+  + 10×Dependency`, each component 0–1, weights configurable per
+  organisation and frozen into each assessment's snapshot. Sprint
+  deviation is honestly 0 until sprints exist (Phase 5). Full formula,
+  worked examples and the demo check: `../docs/risk-engine.md`.
+- **Workload:** suitability = 0.40×SkillMatch + 0.35×AvailableCapacity
+  + 0.15×PastOnTimeRate + 0.10×LoadBalance. Developers who cannot fit
+  the task are excluded, never just ranked last. Only a manager's
+  approval assigns a task — the engine never does.
+
 ## Not built yet (later phases)
 
-Requirements traceability, risk engine, workload engine, sprints,
-GitHub integration, AI sprint planning, PDF reports, notifications,
-Celery workers. See `../IMPLEMENTATION_PLAN.md` and `../PROGRESS.md`.
+Sprints, GitHub integration, AI sprint planning, PDF reports,
+notifications, Celery workers. See `../IMPLEMENTATION_PLAN.md` and `../PROGRESS.md`.

@@ -187,6 +187,156 @@ export interface TimeEntry {
   created_at: string;
 }
 
+// Phase 4 — requirement + traceability types.
+// These mirror the Phase 4 backend serializers
+// (backend/apps/requirements/serializers.py).
+export type RequirementType = "functional" | "non_functional";
+export type RequirementStatus =
+  | "draft"
+  | "approved"
+  | "implemented"
+  | "verified"
+  | "deferred";
+
+export interface LinkedTask {
+  id: number;
+  title: string;
+  status: TaskStatus;
+  priority: TaskPriority;
+}
+
+export interface Requirement {
+  id: number;
+  project: number;
+  req_id: string;
+  title: string;
+  description: string;
+  type: RequirementType;
+  priority: TaskPriority;
+  status: RequirementStatus;
+  source: string;
+  created_by: number | null;
+  created_by_username: string | null;
+  version: number;
+  linked_tasks: LinkedTask[];
+  task_count: number;
+  is_orphan: boolean;
+  is_implemented: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TraceabilitySummary {
+  total_requirements: number;
+  implemented_requirements: number;
+  pending_requirements: number;
+  requirements_without_tasks: number;
+  orphan_req_ids: string[];
+  completion_percent: number;
+}
+
+export interface TraceabilityRow {
+  id: number;
+  req_id: string;
+  title: string;
+  type: RequirementType;
+  priority: TaskPriority;
+  status: RequirementStatus;
+  version: number;
+  is_implemented: boolean;
+  is_orphan: boolean;
+  linked_tasks: { id: number; title: string; status: TaskStatus }[];
+}
+
+export interface TraceabilityResponse {
+  project: number;
+  summary: TraceabilitySummary;
+  matrix: TraceabilityRow[];
+}
+
+// Phase 4 — risk analysis types. The score is computed by the backend
+// (rule-based, see docs/risk-engine.md); the frontend only displays it.
+export type RiskCategory = "low" | "medium" | "high";
+
+export interface RiskFactor {
+  id: number;
+  factor_key: string;
+  factor_name: string;
+  value: string;
+  ratio: number;
+  contribution_points: number;
+  explanation: string;
+}
+
+export interface RiskAssessment {
+  id: number;
+  project: number;
+  score: number;
+  category: RiskCategory;
+  computed_by: number | null;
+  computed_by_username: string | null;
+  factors: RiskFactor[];
+  problems: string[];
+  recommended_actions: string[];
+  snapshot_json: Record<string, unknown>;
+  created_at: string;
+}
+
+// Phase 4 — workload types.
+export interface WorkloadRow {
+  user_id: number;
+  username: string;
+  role: string;
+  skills: string[];
+  capacity_hours: number;
+  open_task_count: number;
+  assigned_hours: number;
+  available_hours: number;
+  utilisation: number;
+  completed_count: number;
+  on_time_count: number;
+}
+
+export interface WorkloadRecommendation {
+  id: number;
+  project: number;
+  task: number | null;
+  task_title: string | null;
+  recommended_user: number;
+  recommended_username: string;
+  status: "pending" | "approved" | "rejected";
+  reason_json: {
+    suitability?: number;
+    skill_match?: number;
+    available_capacity?: number;
+    on_time_rate?: number;
+    load_balance?: number;
+    open_task_count?: number;
+    assigned_hours?: number;
+    available_hours?: number;
+    matched_skills?: string[];
+    explanation?: string;
+    rejection_reason?: string;
+    [key: string]: unknown;
+  };
+  requested_by: number | null;
+  requested_by_username: string | null;
+  decided_by: number | null;
+  decided_by_username: string | null;
+  decided_at: string | null;
+  created_at: string;
+}
+
+export interface RecommendResponse {
+  project: number;
+  task: number | null;
+  task_title: string;
+  estimated_hours: number;
+  required_skills: string[];
+  recommendations: WorkloadRecommendation[];
+  excluded: { user_id: number; username: string; reason: string }[];
+}
+
 // DRF paginated list shape (see docs/api.md).
 export interface Paginated<T> {
   count: number;

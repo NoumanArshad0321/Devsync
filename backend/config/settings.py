@@ -40,6 +40,8 @@ INSTALLED_APPS = [
     "apps.accounts",
     "apps.projects",
     "apps.tasks",
+    "apps.requirements",
+    "apps.intelligence",
     "apps.common",
 ]
 

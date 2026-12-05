@@ -1,4 +1,4 @@
-# DevSync 2.0 — Frontend (Phase 3)
+# DevSync 2.0 — Frontend (Phases 3–4)
 
 Next.js (App Router) + TypeScript frontend for DevSync 2.0. It talks only
 to the Django REST API (Phase 2) — it never touches the database directly.
@@ -46,6 +46,12 @@ one-click buttons for each of them.
 - `/projects/[id]/board` — Kanban board, drag-and-drop across all six columns; every move is saved with `PATCH /tasks/{id}/status/` and survives a refresh
 - `/projects/[id]/tasks/[taskId]` — task detail: edit (manager: all fields; assignee: status only), subtasks, dependencies, time entries, comments
 
+## Pages (Phase 4 — intelligence)
+
+- `/projects/[id]/requirements` — requirements list/create/edit, link/unlink tasks, traceability matrix with summary counts; orphan requirements (no linked task) are flagged in red
+- `/projects/[id]/risk` — rule-based risk dashboard: score, category, factor-by-factor breakdown with raw numbers, detected problems, recommended actions, history. The score is computed by the backend, never by the frontend
+- `/projects/[id]/workload` — per-developer workload table and recommendations: pick an existing task or describe a new one, approve or reject the top 3. Approving is what assigns the task
+
 ## Auth notes
 
 - JWT access + refresh tokens are stored in `localStorage` and sent as
@@ -65,11 +71,12 @@ npm run build     # production build
 
 Tests cover the Kanban helpers, permission helpers, the API client's
 JWT refresh flow, the service wrappers (Kanban move hits the right
-endpoint), the Kanban board component, and the Projects page role
-hiding. See `src/**/__tests__/`.
+endpoint), the Kanban board component, the Projects page role
+hiding, and the Phase 4 intelligence helpers + service wrappers
+(risk analyse, requirement linking, workload recommend/approve).
+See `src/**/__tests__/`.
 
 ## Not built yet (later phases)
 
-Requirements traceability, risk engine, workload engine, sprints,
-GitHub integration, AI sprint planning, PDF reports, notifications.
-See `../IMPLEMENTATION_PLAN.md` and `../PROGRESS.md`.
+Sprints, GitHub integration, AI sprint planning, PDF reports,
+notifications. See `../IMPLEMENTATION_PLAN.md` and `../PROGRESS.md`.
