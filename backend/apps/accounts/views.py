@@ -32,6 +32,8 @@ User = get_user_model()
 
 class RegisterView(APIView):
     permission_classes = [permissions.AllowAny]
+    # Phase 6 — stricter rate limit for account creation (see settings).
+    throttle_scope = "register"
 
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
@@ -50,6 +52,10 @@ class RegisterView(APIView):
 
 class LoginView(TokenObtainPairView):
     """JWT login. Returns access + refresh tokens and the user object."""
+
+    # Phase 6 — stricter rate limit for login attempts (see settings),
+    # so password guessing cannot run unchecked.
+    throttle_scope = "login"
 
     def post(self, request, *args, **kwargs):
         response = super().post(request, *args, **kwargs)

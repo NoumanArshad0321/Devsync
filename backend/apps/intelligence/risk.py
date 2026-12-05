@@ -88,10 +88,19 @@ def _utilisation_lines(project, open_tasks):
         # One developer (or none) cannot be "imbalanced" against anyone.
         return [], 0.0
     lines, utils = [], []
+    # Phase 6 — the old code fetched each user with a separate query
+    # (one per developer). The assignees are already loaded on the
+    # tasks (select_related in compute_components), so fetch all of
+    # them — with their profiles — in one query instead.
     from django.contrib.auth import get_user_model
 
+    users = {
+        u.pk: u
+        for u in get_user_model().objects.filter(pk__in=sorted(hours_by_user))
+        .select_related("profile")
+    }
     for user_id, hours in sorted(hours_by_user.items()):
-        user = get_user_model().objects.filter(pk=user_id).first()
+        user = users.get(user_id)
         profile = getattr(user, "profile", None) if user else None
         capacity = getattr(profile, "capacity_hours_per_week", 40) or 40
         util = float(hours) / capacity
@@ -124,19 +133,21 @@ def _sprint_deviation(project):
             "This project has no sprints yet, so sprint deviation is 0. "
             "Create a sprint to measure it."
         )
-    total = sprint.task_count
+    # Phase 6 — one aggregate query for both numbers (the old code
+    # called task_count, completed_task_count and progress_percent,
+    # each of which ran its own COUNT).
+    total, done = sprint.task_counts()
     if total == 0:
         return 0.0, f"Sprint '{sprint.name}' has no tasks yet", (
             f"Sprint '{sprint.name}' has no tasks, so its deviation cannot "
             "be measured and contributes 0."
         )
-    done = sprint.completed_task_count
     ratio = 1.0 - (done / total)
     return (
         ratio,
         f"Sprint '{sprint.name}': {done} of {total} tasks completed",
         f"Sprint '{sprint.name}' is {done}/{total} complete "
-        f"({sprint.progress_percent}%) — the rest is behind plan.",
+        f"({round(done / total * 100)}%) — the rest is behind plan.",
     )
 
 

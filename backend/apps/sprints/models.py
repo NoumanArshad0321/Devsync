@@ -71,20 +71,36 @@ class Sprint(models.Model):
         self.full_clean()
         super().save(*args, **kwargs)
 
+    def task_counts(self):
+        """(total, completed) in ONE aggregate query.
+
+        Phase 6 — the old task_count / completed_task_count /
+        progress_percent properties each ran their own COUNT, so
+        reading a sprint's progress cost 3-5 queries. Callers that
+        need all three numbers should use this once.
+        """
+        from django.db.models import Count, Q
+
+        counts = self.sprint_tasks.aggregate(
+            total=Count("id"),
+            completed=Count("id", filter=Q(task__status="completed")),
+        )
+        return counts["total"], counts["completed"]
+
     @property
     def task_count(self):
-        return self.sprint_tasks.count()
+        return self.task_counts()[0]
 
     @property
     def completed_task_count(self):
-        return self.sprint_tasks.filter(task__status="completed").count()
+        return self.task_counts()[1]
 
     @property
     def progress_percent(self):
-        total = self.task_count
+        total, completed = self.task_counts()
         if total == 0:
             return 0
-        return round(self.completed_task_count / total * 100)
+        return round(completed / total * 100)
 
     def __str__(self):  # pragma: no cover - admin display
         return f"{self.name} ({self.project.name})"

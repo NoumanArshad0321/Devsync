@@ -97,7 +97,7 @@ python manage.py check_deadlines   # tasks due within 2 days or overdue, once pe
 python manage.py test
 ```
 
-100 tests, all passing (verified 2026-12-05). They cover auth
+115 tests, all passing (verified 2026-12-05, Phase 6). They cover auth
 (register / login / wrong password / refresh / expired token /
 logout blacklist), organisations (invite permissions, non-member
 404), projects (manager-only creation, progress counts),
@@ -181,7 +181,27 @@ backend/
   the task are excluded, never just ranked last. Only a manager's
   approval assigns a task — the engine never does.
 
-## Not built yet (later phases)
+## Phase 6 — hardening & deployment
 
-Sprints, GitHub integration, AI sprint planning, PDF reports,
-notifications, Celery workers. See `../IMPLEMENTATION_PLAN.md` and `../PROGRESS.md`.
+- **Rate limiting:** DRF throttling on every endpoint, with a
+  stricter `login` (60/min) / `register` (20/min) scope on auth.
+  Tested: repeated failed logins return 429.
+- **Production defaults:** `DEBUG` defaults to `False`; secure
+  cookies + `SECURE_PROXY_SSL_HEADER` outside DEBUG; WhiteNoise
+  serves static files; `gunicorn` is the production server.
+- **Health check:** `GET /api/v1/health/` → `{"status": "ok"}`,
+  no auth, for Render's health check.
+- **Performance:** project progress is 1 aggregate query (was 6
+  COUNTs); sprint counts are 1 query; the risk engine fetches all
+  developers in 1 query. Bounded-query tests in
+  `apps/intelligence/tests_performance.py` and security tests in
+  `apps/accounts/tests_security.py`.
+- **Deployment configs:** `render.yaml` (Render web service +
+  managed PostgreSQL) and `docs/deployment.md` (Render + Vercel,
+  step by step). Full audit: `../docs/security-review.md`.
+
+## Not built yet
+
+Celery workers (background PDF generation / GitHub polling) and
+automated dependency-vulnerability scanning. See
+`../IMPLEMENTATION_PLAN.md` and `../PROGRESS.md`.

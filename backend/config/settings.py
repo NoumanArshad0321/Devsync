@@ -18,10 +18,22 @@ load_dotenv()
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = os.environ.get("SECRET_KEY", "dev-only-insecure-change-me-in-production-0123456789")
-DEBUG = os.environ.get("DEBUG", "True") == "True"
+# Phase 6 — DEBUG defaults to False (production-safe). Local development
+# sets DEBUG=True in backend/.env. Never run with DEBUG=True in production:
+# it leaks stack traces and serves the Django debug error pages.
+DEBUG = os.environ.get("DEBUG", "False") == "True"
 ALLOWED_HOSTS = [
     h.strip() for h in os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if h.strip()
 ]
+
+# Phase 6 — behind Render's TLS-terminating proxy, Django must trust the
+# X-Forwarded-Proto header to know a request arrived over HTTPS.
+# Secure cookies only apply outside DEBUG, so local development (plain
+# http://localhost) keeps working.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+if not DEBUG:
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
 
 # ---------------------------------------------------------------------------
 # Applications
@@ -52,6 +64,10 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    # Phase 6 — WhiteNoise serves static files in production. It sits
+    # directly after SecurityMiddleware (its documented position) and
+    # does nothing in local development, where runserver serves static.
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -117,6 +133,9 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "static/"
+# Phase 6 — WhiteNoise serves collected static files (the /admin CSS)
+# in production. The build step runs `collectstatic` into this folder.
+STATIC_ROOT = BASE_DIR / "staticfiles"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # ---------------------------------------------------------------------------
@@ -155,6 +174,12 @@ DEFAULT_FROM_EMAIL = os.environ.get(
 # Django REST Framework — JWT auth, authenticated by default,
 # paginated lists, consistent error shape (see apps/common/exceptions.py).
 # ---------------------------------------------------------------------------
+# Phase 6 — rate limiting. Every endpoint is throttled (anonymous
+# users share one bucket, logged-in users get their own), and login /
+# register have their own stricter scope so password guessing cannot
+# run unchecked. Rates are env-configurable; the defaults are generous
+# enough for the demo and the test suite, and a production deploy
+# should tighten them (see docs/deployment.md).
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
         "rest_framework_simplejwt.authentication.JWTAuthentication",
@@ -162,6 +187,17 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": (
         "rest_framework.permissions.IsAuthenticated",
     ),
+    "DEFAULT_THROTTLE_CLASSES": (
+        "rest_framework.throttling.AnonRateThrottle",
+        "rest_framework.throttling.UserRateThrottle",
+        "rest_framework.throttling.ScopedRateThrottle",
+    ),
+    "DEFAULT_THROTTLE_RATES": {
+        "anon": os.environ.get("THROTTLE_ANON", "300/hour"),
+        "user": os.environ.get("THROTTLE_USER", "2000/hour"),
+        "login": os.environ.get("THROTTLE_LOGIN", "60/min"),
+        "register": os.environ.get("THROTTLE_REGISTER", "20/min"),
+    },
     "DEFAULT_PAGINATION_CLASS": "apps.common.pagination.StandardPagination",
     "PAGE_SIZE": 20,
     "DEFAULT_FILTER_BACKENDS": (

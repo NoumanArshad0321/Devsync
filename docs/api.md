@@ -75,6 +75,12 @@ All nested under `/tasks/{task_id}/...`, all visible to project members.
 | `.../comments/` | Any project member. `{"body", "mentions": [user_ids]}`. |
 | `.../time/` | Assignee or manager. `{"hours", "date", "note"}`. Hours must be > 0 and ≤ 24. Saving/deleting an entry recomputes the task's `actual_hours`. |
 
+## Health check (Phase 6, public — no auth)
+
+| Endpoint | Response |
+|---|---|
+| `GET /health/` | `{"status": "ok"}` — no auth, no database query. Used by Render's health check (`backend/render.yaml`). |
+
 ## Activity log (read-only)
 
 | Method & path | Who | Description |

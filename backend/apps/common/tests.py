@@ -34,3 +34,14 @@ class ActivityLogTests(TestCase):
             "action": "fake", "object_type": "task", "object_id": 1,
         })
         self.assertEqual(response.status_code, 405)
+
+
+class HealthCheckTests(TestCase):
+    """Phase 6 — GET /api/v1/health/ answers 200 without auth, so
+    Render can check the service is up. It must not need a login
+    and must not leak anything."""
+
+    def test_health_is_public(self):
+        response = self.client.get("/api/v1/health/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data, {"status": "ok"})

@@ -76,7 +76,19 @@ hiding, and the Phase 4 intelligence helpers + service wrappers
 (risk analyse, requirement linking, workload recommend/approve).
 See `src/**/__tests__/`.
 
-## Not built yet (later phases)
+## Pages (Phase 5 — integrations & reporting)
 
-Sprints, GitHub integration, AI sprint planning, PDF reports,
-notifications. See `../IMPLEMENTATION_PLAN.md` and `../PROGRESS.md`.
+- `/projects/[id]/sprints` — sprint list/create, add/remove tasks,
+  start/complete, report view; `/projects/[id]/sprints/plan` — AI
+  sprint planner (draft labelled "AI-assisted" or "Rule-based
+  fallback", manager approval creates the sprint)
+- `/projects/[id]/github` — connect a repo, sync, activity timeline,
+  link a task to an issue/PR; says "not connected" when empty
+- `/projects/[id]/analytics` — contribution indicators (never a
+  productivity score), filterable by developer and date
+- `/projects/[id]/reports` — generate and download the PDF report
+- `/notifications` — in-app notifications with an unread badge
+
+## Not built yet (later work)
+
+Celery workers for background jobs. See `../IMPLEMENTATION_PLAN.md` and `../PROGRESS.md`.

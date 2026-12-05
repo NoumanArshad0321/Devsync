@@ -2,11 +2,25 @@
 they belong to (or, for organisation admins, their organisations)."""
 from django.db.models import Q
 from rest_framework import permissions, viewsets
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.response import Response
 
 from apps.accounts.permissions import get_org_role, get_project_role
 
 from .models import ActivityLog
 from .serializers import ActivityLogSerializer
+
+
+@api_view(["GET"])
+@permission_classes([permissions.AllowAny])
+def health_check(request):
+    """Phase 6 — public health check for Render (see backend/render.yaml).
+
+    Answers {"status": "ok"} with no authentication and no database
+    query, so Render can tell the service is up without logging in.
+    It reveals nothing about the system.
+    """
+    return Response({"status": "ok"})
 
 
 class ActivityLogViewSet(viewsets.ReadOnlyModelViewSet):

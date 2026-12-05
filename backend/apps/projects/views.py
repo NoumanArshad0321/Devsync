@@ -76,21 +76,35 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["get"])
     def progress(self, request, pk=None):
-        """Project progress summary: counts + completion percentage."""
+        """Project progress summary: counts + completion percentage.
+
+        Phase 6 — one aggregate query, not one COUNT per number.
+        The old version ran 6 queries (4 counts here + 2 more inside
+        progress_percent); this runs 1 no matter how many tasks the
+        project has. See apps/intelligence/tests_performance.py.
+        """
+        from django.db.models import Count, Q
+
         project = self.get_object()
-        tasks = project.tasks.all()
-        total = tasks.count()
-        completed = tasks.filter(status="completed").count()
-        overdue = tasks.filter(due_date__lt=timezone.now().date()).exclude(status="completed").count()
-        blocked = tasks.filter(status="blocked").count()
+        counts = project.tasks.aggregate(
+            total=Count("id"),
+            completed=Count("id", filter=Q(status="completed")),
+            overdue=Count(
+                "id",
+                filter=Q(due_date__lt=timezone.now().date()) & ~Q(status="completed"),
+            ),
+            blocked=Count("id", filter=Q(status="blocked")),
+        )
+        total = counts["total"]
+        completed = counts["completed"]
         return Response({
             "project": project.id,
             "total_tasks": total,
             "completed_tasks": completed,
             "pending_tasks": total - completed,
-            "overdue_tasks": overdue,
-            "blocked_tasks": blocked,
-            "progress_percent": project.progress_percent,
+            "overdue_tasks": counts["overdue"],
+            "blocked_tasks": counts["blocked"],
+            "progress_percent": round(completed / total * 100) if total else 0,
         })
 
 
