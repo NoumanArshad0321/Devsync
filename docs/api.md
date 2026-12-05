@@ -1,0 +1,93 @@
+# DevSync 2.0 — API Documentation (Phase 2)
+
+Base URL: `/api/v1/`. All endpoints require authentication unless
+marked otherwise, via `Authorization: Bearer <access_token>`.
+
+Lists are paginated (`page`, `page_size` up to 100) and return:
+
+```json
+{"count": 3, "next": null, "previous": null, "results": [...]}
+```
+
+Every error returns the same shape:
+
+```json
+{"error": {"code": "not_found", "message": "...", "details": {}}}
+```
+
+## Auth
+
+| Method & path | Who | Description |
+|---|---|---|
+| `POST /auth/register/` | Anyone | Create a user. Returns `user`, `access`, `refresh`. Password min. 8 chars. |
+| `POST /auth/login/` | Anyone | `{"username", "password"}` → `access`, `refresh`, `user`. |
+| `POST /auth/refresh/` | Anyone | `{"refresh"}` → new `access` (rotation on). |
+| `POST /auth/logout/` | Anyone with a refresh token | Blacklists the refresh token. Returns 204. |
+| `GET /auth/me/` | Authenticated | Current user + profile (skills, capacity). |
+| `PATCH /auth/me/` | Authenticated | Update name and/or `{"profile": {...}}`. |
+
+## Organisations
+
+| Method & path | Who | Description |
+|---|---|---|
+| `GET /organizations/` | Member | Only organisations the user belongs to. |
+| `POST /organizations/` | Any user | Creates the org; the creator becomes its admin. |
+| `GET /organizations/{id}/` | Member | Non-members get 404. |
+| `PATCH/DELETE /organizations/{id}/` | Org admin | |
+| `GET /organizations/{id}/members/` | Member | Membership list with roles. |
+| `POST /organizations/{id}/invite/` | Admin / manager | `{"email" \| "username", "role"}` — the invited user must already exist (Phase 2). |
+
+## Projects
+
+| Method & path | Who | Description |
+|---|---|---|
+| `GET /projects/` | Member | Projects the user belongs to (or admins). Filter `?status=`, `?organization=`. |
+| `POST /projects/` | Org admin / manager | `{"organization", "name", ...}`. Creator becomes project manager. |
+| `GET /projects/{id}/` | Member | Includes `progress_percent` and `member_count`. |
+| `PATCH/DELETE /projects/{id}/` | Project manager | |
+| `GET /projects/{id}/progress/` | Member | `total/completed/pending/overdue/blocked_tasks`, `progress_percent`. |
+| `GET/POST /projects/{id}/members/` | Member / manager to add | New member must already be in the organisation. |
+| `PATCH/DELETE /projects/{id}/members/{mid}/` | Project manager | |
+| `GET/POST /projects/{id}/milestones/` | Member / manager to add | |
+| `PATCH/DELETE /projects/{id}/milestones/{mid}/` | Project manager | |
+
+## Tasks
+
+| Method & path | Who | Description |
+|---|---|---|
+| `GET /projects/{id}/tasks/` | Member | Filter `?status=`, `?priority=`, `?assignee=`; search `?search=`; order `?ordering=due_date`. |
+| `POST /projects/{id}/tasks/` | Project manager | Assignee must be a project member. `reporter` is set automatically. |
+| `GET /tasks/{id}/` | Member | |
+| `PATCH /tasks/{id}/` | Manager: any field. Assignee: `status` only. Others: 403. | |
+| `DELETE /tasks/{id}/` | Project manager | |
+| `PATCH /tasks/{id}/status/` | Manager or assignee | Kanban move: `{"status": "in_progress"}`. Sets `completed_at` automatically. |
+
+`actual_hours` is read-only: it is the sum of the task's time entries.
+
+## Subtasks, dependencies, comments, time
+
+All nested under `/tasks/{task_id}/...`, all visible to project members.
+
+| Path | Create rule |
+|---|---|
+| `.../subtasks/` | Manager or the task's assignee. |
+| `.../dependencies/` | Manager only. `{"depends_on_task", "type"}`. Same-project only; cycles are rejected with 400. |
+| `.../comments/` | Any project member. `{"body", "mentions": [user_ids]}`. |
+| `.../time/` | Assignee or manager. `{"hours", "date", "note"}`. Hours must be > 0 and ≤ 24. Saving/deleting an entry recomputes the task's `actual_hours`. |
+
+## Activity log (read-only)
+
+| Method & path | Who | Description |
+|---|---|---|
+| `GET /activity/` | Member | Activity for the user's projects. Filter `?project=`, `?action=`, `?object_type=`. |
+| `POST /activity/` | — | Not allowed (405). The log is append-only. |
+
+Logged actions include `project.created`, `task.created`,
+`task.status_changed`, `task.comment_added`, `organization.member_invited`,
+`project.member_added/removed`, `milestone.created`.
+
+## Not in Phase 2
+
+Requirements, sprints, risk/workload intelligence, GitHub, AI sprint
+planning, reports and notifications arrive in Phases 4–5. Their
+endpoints are specified in `IMPLEMENTATION_PLAN.md` §5.3.

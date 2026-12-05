@@ -1,0 +1,14 @@
+# Python / Django
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.env
+db.sqlite3
+*.log
+# Node / Next.js
+node_modules/
+.next/
+out/
+# OS
+.DS_Store
