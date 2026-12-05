@@ -349,3 +349,181 @@ export interface Paginated<T> {
 export interface ApiErrorBody {
   error: { code: string; message: string; details: Record<string, unknown> };
 }
+
+// Phase 5 — sprints, AI sprint planning, GitHub, analytics, reports,
+// notifications (backend/apps/sprints, github_integration, analytics,
+// reports, notifications).
+export type SprintStatus = "planned" | "active" | "completed" | "cancelled";
+
+export interface SprintTaskItem {
+  task: number;
+  task_title: string;
+  task_status: TaskStatus;
+  assignee_username: string | null;
+}
+
+export interface Sprint {
+  id: number;
+  project: number;
+  name: string;
+  goal: string;
+  start_date: string | null;
+  end_date: string | null;
+  status: SprintStatus;
+  created_by: number | null;
+  created_at: string;
+  updated_at: string;
+  tasks: SprintTaskItem[];
+  task_count: number;
+  completed_task_count: number;
+}
+
+export interface SprintReport {
+  sprint: number;
+  name: string;
+  status: SprintStatus;
+  start_date: string | null;
+  end_date: string | null;
+  total_tasks: number;
+  completed_tasks: number;
+  pending_tasks: number;
+  progress_percent: number;
+  completed: SprintTaskItem[];
+  pending: SprintTaskItem[];
+}
+
+export type PlanSource = "ai" | "rule";
+
+export interface PlanAssignment {
+  task_id: number;
+  task_title?: string;
+  developer_id: number;
+  developer_username?: string;
+  estimated_hours: number;
+}
+
+export interface DroppedPlanItem {
+  task_id?: number;
+  developer_id?: number;
+  estimated_hours?: number;
+  reason: string;
+}
+
+export interface SprintPlan {
+  id: number;
+  project: number;
+  goals: string;
+  duration_days: number;
+  source: PlanSource;
+  status: "draft" | "approved" | "rejected";
+  plan_json: {
+    objectives: string[];
+    assignments: PlanAssignment[];
+    blockers: string[];
+    dropped: DroppedPlanItem[];
+  };
+  sprint: number | null;
+  created_by: number | null;
+  created_at: string;
+  decided_at: string | null;
+}
+
+export interface GitHubRepository {
+  id: number;
+  project: number;
+  repo_full_name: string;
+  repo_url: string;
+  default_branch: string;
+  connected_by: number | null;
+  connected_by_username: string | null;
+  created_at: string;
+  updated_at: string;
+  last_synced_at: string | null;
+  // The token is NEVER in any API response — there is no token field here.
+  webhook_secret?: string; // returned once, at connect time only
+}
+
+export interface GitHubEvent {
+  id: number;
+  repository: number;
+  event_type: string;
+  external_id: string;
+  title: string;
+  url: string;
+  actor: string;
+  linked_task: number | null;
+  created_at: string;
+  occurred_at: string | null;
+}
+
+export interface GitHubLink {
+  id: number;
+  task: number;
+  kind: "issue" | "pr";
+  number: number;
+  url: string;
+  title: string;
+  state: string;
+  created_by: number | null;
+  created_at: string;
+}
+
+export interface ContributionRow {
+  user_id: number;
+  username: string;
+  tasks_completed: number;
+  tasks_pending: number;
+  tasks_delayed: number;
+  prs_linked: number;
+  prs_merged: number;
+  issues_linked: number;
+  issues_closed: number;
+  estimated_hours: number;
+  actual_hours: number;
+  sprints_participated: number;
+}
+
+export interface ContributionResponse {
+  project: number;
+  developer: number | null;
+  from: string | null;
+  to: string | null;
+  // The backend's own framing, shown verbatim in the UI: these are
+  // indicators, not a productivity score.
+  note: string;
+  results: ContributionRow[];
+}
+
+export interface ReportItem {
+  id: number;
+  project: number;
+  risk_assessment: number | null;
+  file: string | null;
+  created_by: number | null;
+  created_by_username: string | null;
+  created_at: string;
+}
+
+export type NotificationType =
+  | "task_assigned"
+  | "deadline_reminder"
+  | "overdue"
+  | "project_invitation"
+  | "comment_mention"
+  | "sprint_started"
+  | "sprint_completed"
+  | "high_risk";
+
+export interface NotificationItem {
+  id: number;
+  type: NotificationType;
+  title: string;
+  message: string;
+  project: number | null;
+  project_name: string | null;
+  task: number | null;
+  task_title: string | null;
+  is_read: boolean;
+  email_sent: boolean;
+  created_at: string;
+}

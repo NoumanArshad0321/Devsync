@@ -17,9 +17,12 @@ How each component is measured from real database rows:
                  capacity. One overloaded developer and one idle one
                  is the maximum imbalance (1.0); everyone equally
                  loaded is 0. Clamped to 0-1.
-  * sprint     — no Sprint model exists until Phase 5, so this is 0
-                 with an honest explanation. It is kept in the formula
-                 (weight 15) so the weights still add to 100.
+  * sprint     — planned vs actual completion of the project's
+                 current sprint, or its most recent completed sprint
+                 when none is active. Deviation = 1 - (completed /
+                 planned) for the sprint's tasks. No sprint, or a
+                 sprint with no tasks: 0, with an honest explanation.
+                 (Phase 5: sprints now exist — see apps/sprints.)
   * dependency — dependencies whose target task is overdue or blocked
                  / all dependencies in the project. No dependencies: 0.
 
@@ -100,6 +103,43 @@ def _utilisation_lines(project, open_tasks):
     return lines, imbalance
 
 
+def _sprint_deviation(project):
+    """(ratio, value, explanation) for the sprint factor (Phase 5).
+
+    Deviation = 1 - (completed tasks / planned tasks) in the active
+    sprint, or the most recent sprint when none is active. A sprint
+    that is fully complete deviates 0; a sprint with nothing done
+    deviates 1. No sprint at all, or a sprint with no tasks, is 0
+    with an honest explanation — never a guessed number.
+    """
+    from django.apps import apps
+
+    Sprint = apps.get_model("sprints", "Sprint")
+    sprint = (
+        Sprint.objects.filter(project=project, status="active").first()
+        or Sprint.objects.filter(project=project).order_by("-created_at").first()
+    )
+    if sprint is None:
+        return 0.0, "No sprint data yet", (
+            "This project has no sprints yet, so sprint deviation is 0. "
+            "Create a sprint to measure it."
+        )
+    total = sprint.task_count
+    if total == 0:
+        return 0.0, f"Sprint '{sprint.name}' has no tasks yet", (
+            f"Sprint '{sprint.name}' has no tasks, so its deviation cannot "
+            "be measured and contributes 0."
+        )
+    done = sprint.completed_task_count
+    ratio = 1.0 - (done / total)
+    return (
+        ratio,
+        f"Sprint '{sprint.name}': {done} of {total} tasks completed",
+        f"Sprint '{sprint.name}' is {done}/{total} complete "
+        f"({sprint.progress_percent}%) — the rest is behind plan.",
+    )
+
+
 def compute_components(project):
     """Measure all five components from the project's real rows."""
     today = timezone.now().date()
@@ -117,8 +157,10 @@ def compute_components(project):
 
     util_lines, imbalance = _utilisation_lines(project, open_tasks)
 
-    # Sprints do not exist yet (Phase 5), so this factor is honestly 0.
-    sprint_ratio = 0.0
+    # Phase 5 — real sprint deviation. Prefer the active sprint; if
+    # there is none, use the most recently created sprint (usually the
+    # last completed one). No sprint, or a sprint with no tasks: 0.
+    sprint_ratio, sprint_value, sprint_explanation = _sprint_deviation(project)
 
     dependencies = list(
         TaskDependency.objects.filter(task__project=project)
@@ -168,11 +210,8 @@ def compute_components(project):
         },
         "sprint": {
             "ratio": sprint_ratio,
-            "value": "No sprint data yet",
-            "explanation": (
-                "Sprints arrive in Phase 5, so sprint deviation is 0 for now. "
-                "This factor contributes nothing yet — it is not guessed."
-            ),
+            "value": sprint_value,
+            "explanation": sprint_explanation,
         },
         "dependency": {
             "ratio": dependency_ratio,
@@ -213,6 +252,10 @@ def build_problems_and_actions(components, weights, score):
     if workload >= 0.5:
         problems.append("Two or more developers have very uneven workloads.")
         actions.append("Redistribute pending tasks from the most-loaded developer.")
+    sprint = components["sprint"]["ratio"]
+    if sprint >= 0.5:
+        problems.append(f"{components['sprint']['value']} — the sprint is behind plan.")
+        actions.append("Review the sprint scope: move unfinished work to the next sprint or unblock it.")
     if dependency >= 0.5:
         problems.append(f"{components['dependency']['value']} — waiting work is piling up behind late tasks.")
         actions.append("Unblock the tasks other tasks depend on first.")

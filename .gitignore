@@ -12,3 +12,5 @@ node_modules/
 out/
 # OS
 .DS_Store
+# Generated report PDFs and uploads (runtime data, never committed)
+media/

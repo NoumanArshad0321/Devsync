@@ -120,6 +120,18 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
             </div>
             <div className="flex gap-2">
               <Badge>{project.status.replace("_", " ")}</Badge>
+              <Link href={`/projects/${project.id}/sprints`}>
+                <Button variant="outline">Sprints</Button>
+              </Link>
+              <Link href={`/projects/${project.id}/github`}>
+                <Button variant="outline">GitHub</Button>
+              </Link>
+              <Link href={`/projects/${project.id}/analytics`}>
+                <Button variant="outline">Analytics</Button>
+              </Link>
+              <Link href={`/projects/${project.id}/reports`}>
+                <Button variant="outline">Reports</Button>
+              </Link>
               <Link href={`/projects/${project.id}/requirements`}>
                 <Button variant="outline">Requirements</Button>
               </Link>

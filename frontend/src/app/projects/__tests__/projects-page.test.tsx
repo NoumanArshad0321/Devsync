@@ -26,6 +26,11 @@ vi.mock("@/lib/services", () => ({
     list: vi.fn(),
     create: vi.fn(),
   },
+  // Phase 5 — AppShell shows an unread-notification badge, so the
+  // services mock must provide this export too.
+  notificationsApi: {
+    unreadCount: vi.fn().mockResolvedValue(0),
+  },
 }));
 
 import { organizationsApi, projectsApi } from "@/lib/services";

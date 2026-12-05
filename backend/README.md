@@ -1,8 +1,10 @@
-# DevSync 2.0 — Backend (Phase 2)
+# DevSync 2.0 — Backend (Phase 5)
 
 Django 5.1 + Django REST Framework API for DevSync 2.0: JWT auth,
-role-based permissions, organisations, projects, tasks, and an
-append-only activity log.
+role-based permissions, organisations, projects, tasks, an
+append-only activity log, and (Phase 5) sprints, AI sprint planning,
+GitHub integration, contribution analytics, PDF reports and
+notifications.
 
 ## Stack
 
@@ -62,13 +64,40 @@ REQ-004 "Payments are processed securely", with no linked task) and sets
 developer skills (`dev1`: python/django/react, `dev2`: react/typescript/design)
 used by the workload engine.
 
+Phase 5 added an active sprint to "Website Redesign" ("Sprint 1 — Beta",
+4 tasks, 1 completed — deviation 0.75, the project to check the risk
+engine's sprint factor on). "Mobile App Launch" deliberately has no
+sprint, so its hand-checked 66/100 risk score is unchanged.
+
+## Phase 5 — environment variables
+
+See `.env.example` for the full list. The Phase 5 additions:
+
+- `GEMINI_API_KEY` — Gemini key for the AI sprint planner. Enter it in
+  `.env` yourself; never in chat, never in git, never logged. Leave it
+  blank and the planner falls back to rules (and says so). `GEMINI_MODEL`
+  defaults to `gemini-2.5-flash`.
+- `GITHUB_TOKEN_KEY` — Fernet key that encrypts stored GitHub tokens.
+  Generate one with `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`.
+  If blank, a key is derived from `SECRET_KEY` (dev fallback — rotating
+  `SECRET_KEY` then makes stored tokens unreadable).
+- Email (`EMAIL_HOST` etc.) — notifications are in-app first; email is
+  best-effort and only attempted when `EMAIL_HOST` is set. With the
+  console backend, mail is printed to the server log instead.
+
+Deadline reminders need a scheduler (cron in production, manual in dev):
+
+```bash
+python manage.py check_deadlines   # tasks due within 2 days or overdue, once per task per day
+```
+
 ## Tests
 
 ```bash
 python manage.py test
 ```
 
-70 tests, all passing (verified 2026-12-05). They cover auth
+100 tests, all passing (verified 2026-12-05). They cover auth
 (register / login / wrong password / refresh / expired token /
 logout blacklist), organisations (invite permissions, non-member
 404), projects (manager-only creation, progress counts),
@@ -79,7 +108,16 @@ version bumps, linking, traceability counts, orphan detection),
 risk scoring (hand-computed scores incl. the plan §6.4 example
 38/100, empty project = 0, weight changes affect future
 assessments only), and workload (capacity overflow never
-recommended, approval creates the assignment, rejection stored).
+recommended, approval creates the assignment, rejection stored),
+plus Phase 5: sprint CRUD + one-active-sprint rule + sprint report,
+risk changing with real sprint data (+11 points for 0.75 deviation),
+AI planner validation (invalid task dropped, over-capacity dropped,
+rule fallback with no key, manager-only approve), GitHub webhook
+(bad signature rejected, duplicate delivery ignored, valid event
+stored and linked, token never in any response), contribution
+analytics counts/filters, PDF report bytes + assessment id + empty
+project, notifications (assignment, mention, read/read-all, deadline
+command once per day).
 
 ## API
 
@@ -118,6 +156,11 @@ backend/
     tasks/         # Task, SubTask, TaskDependency, Comment, TimeEntry
     requirements/  # (Phase 4) Requirement, TaskRequirement, traceability
     intelligence/  # (Phase 4) risk engine, workload engine, recommendations
+    sprints/       # (Phase 5) Sprint, SprintTask, SprintPlan, AI planner (Gemini + rule fallback)
+    github_integration/  # (Phase 5) repos, encrypted tokens, events, webhooks, task links
+    analytics/     # (Phase 5) contribution indicators (no productivity score)
+    reports/       # (Phase 5) PDF reports (ReportLab, synchronous generation)
+    notifications/ # (Phase 5) in-app notifications, best-effort email
     common/        # ActivityLog, pagination, error shape, test helpers
   requirements.txt
   manage.py

@@ -116,6 +116,27 @@ class Command(BaseCommand):
             TimeEntry.objects.create(task=tasks["auth"], user=users["dev1"], hours=7.5, note="Login UI + JWT")
             TimeEntry.objects.create(task=tasks["api"], user=users["dev1"], hours=4, note="Task endpoints")
 
+        # --- Phase 5: a sprint for the Website Redesign project ---
+        # "Sprint 1 — Beta" is active with 4 tasks, 1 completed, so its
+        # deviation is 1 - 1/4 = 0.75 — this is what the risk engine's
+        # sprint factor now measures for real (docs/risk-engine.md).
+        from apps.sprints.models import Sprint, SprintTask
+
+        sprint, _ = Sprint.objects.get_or_create(
+            project=project, name="Sprint 1 — Beta",
+            defaults={
+                "goal": "Ship the login page and the tasks API.",
+                "start_date": date.today() - timedelta(days=3),
+                "end_date": date.today() + timedelta(days=11),
+                "status": "active",
+                "created_by": users["manager"],
+            },
+        )
+        for title in ["Build login page", "Build tasks API", "Build Kanban board", "Write backend tests"]:
+            task = project.tasks.filter(title=title).first()
+            if task is not None:
+                SprintTask.objects.get_or_create(sprint=sprint, task=task)
+
         # --- Phase 4: developer skills (used by the workload engine) ---
         users["dev1"].profile.skills = ["python", "django", "react"]
         users["dev1"].profile.save()

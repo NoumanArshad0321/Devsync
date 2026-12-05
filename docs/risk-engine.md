@@ -26,7 +26,7 @@ the score is always between 0 and 100.
 | OverdueRatio | Open tasks past their due date / all open tasks. No open tasks: 0. |
 | BlockedRatio | Open tasks in Blocked status / all open tasks. No open tasks: 0. |
 | WorkloadImbalance | Spread of utilisation across developers holding open tasks: highest utilisation − lowest utilisation, clamped to 0–1. Utilisation = assigned open hours / weekly capacity (from the developer's profile, default 40h). Fewer than two developers with open tasks: 0. |
-| SprintDeviation | Planned vs actual sprint completion. **No Sprint model exists until Phase 5, so this is honestly 0 for now** — it is kept in the formula (weight 15) so the weights still add to 100, and it contributes nothing rather than being guessed. |
+| SprintDeviation | Planned vs actual completion of the active sprint (or the most recent sprint when none is active): 1 − (completed tasks / planned tasks). No sprint, or a sprint with no tasks: 0, with an honest explanation. |
 | DependencyDelay | Dependencies whose target task is overdue or blocked / all dependencies in the project. No dependencies: 0. |
 
 ## Categories
@@ -73,7 +73,8 @@ scores 0 (Low) with the problem "No tasks in this project yet".
 The seed data (`python manage.py seed_demo`) includes a deliberately
 unhealthy project, **"Mobile App Launch"**: 7 of 9 open tasks overdue,
 5 blocked, one developer at 40h/40h vs another at 2h/40h, and all 4
-dependencies pointing at late tasks.
+dependencies pointing at late tasks. It has NO sprint, so its sprint
+deviation is still 0:
 
 ```
 Score = 30×7/9 + 25×5/9 + 20×0.95 + 15×0 + 10×1
@@ -83,6 +84,10 @@ Score = 30×7/9 + 25×5/9 + 20×0.95 + 15×0 + 10×1
 
 Run `POST /projects/{id}/risk/analyze/` on that project and check
 the score is 66 — if it is not, the engine is wrong, not the doc.
+
+The other seed project, **"Website Redesign"**, has an active sprint
+("Sprint 1 — Beta", 1 of 4 tasks completed, deviation 0.75) — that
+is the project to check the sprint factor on.
 
 ## Workload engine (for reference)
 

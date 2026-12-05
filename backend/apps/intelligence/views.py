@@ -52,7 +52,29 @@ class RiskAnalyzeView(_ProjectIntelligenceMixin, APIView):
 
     def post(self, request, project_pk=None):
         project = self.get_project()
+        # The previous assessment decides whether this is a NEW high-risk
+        # alert: only crossing INTO High notifies the managers, so
+        # re-running the analysis on an already-high project does not
+        # spam them every time.
+        previous = project.risk_assessments.first()
         assessment = analyze_project(project, request.user)
+        if (
+            assessment.category == RiskAssessment.CATEGORY_HIGH
+            and (previous is None or previous.category != RiskAssessment.CATEGORY_HIGH)
+        ):
+            from apps.notifications.services import notify
+            from apps.projects.models import ProjectMember
+
+            for member in ProjectMember.objects.filter(
+                project=project, role=ProjectMember.ROLE_MANAGER
+            ).select_related("user"):
+                notify(
+                    member.user, "high_risk",
+                    f"High risk: {project.name} scored {assessment.score}/100",
+                    "The latest risk analysis crossed into High. "
+                    + "; ".join(assessment.problems[:2]),
+                    link=f"/projects/{project.id}/risk",
+                )
         log_activity(
             request.user, "risk.analyzed", assessment, project=project,
             details={"score": assessment.score, "category": assessment.category},
@@ -282,6 +304,17 @@ class WorkloadRecommendationViewSet(viewsets.ModelViewSet):
                 project=rec.project,
                 details={"assignee": rec.recommended_user.username},
             )
+            # Approval created an assignment: tell the developer.
+            from apps.notifications.services import notify
+
+            if rec.recommended_user_id != request.user.id:
+                notify(
+                    rec.recommended_user, "task_assigned",
+                    f"Task assigned: {rec.task.title}",
+                    f"{request.user.username} approved a workload recommendation "
+                    f"assigning '{rec.task.title}' to you in {rec.project.name}.",
+                    link=f"/projects/{rec.project_id}/tasks/{rec.task_id}",
+                )
         return Response(WorkloadRecommendationSerializer(rec).data)
 
     @action(detail=True, methods=["post"])

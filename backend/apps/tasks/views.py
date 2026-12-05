@@ -19,6 +19,7 @@ from rest_framework.response import Response
 from apps.accounts.models import OrganizationMembership
 from apps.accounts.permissions import can_manage_project, can_view_project
 from apps.common.models import log_activity
+from apps.notifications.services import notify
 from apps.projects.mixins import ProjectScopedMixin
 from apps.projects.models import ProjectMember
 
@@ -69,6 +70,15 @@ class TaskViewSet(ProjectScopedMixin, viewsets.ModelViewSet):
         task = serializer.save(project=project, reporter=self.request.user)
         log_activity(self.request.user, "task.created", task, project=project,
                      details={"title": task.title})
+        # Notify the assignee (but not when the manager assigns a task
+        # to themselves — that would be noise).
+        if assignee and assignee.id != self.request.user.id:
+            notify(
+                assignee, "task_assigned",
+                f"Task assigned: {task.title}",
+                f"{self.request.user.username} assigned '{task.title}' to you in {project.name}.",
+                link=f"/projects/{project.id}/tasks/{task.id}",
+            )
 
     def create(self, request, *args, **kwargs):
         if "project_pk" not in self.kwargs:
@@ -79,8 +89,20 @@ class TaskViewSet(ProjectScopedMixin, viewsets.ModelViewSet):
         task = self.get_object()
         user = self.request.user
         if can_manage_project(user, task.project):
+            old_assignee_id = task.assignee_id
             serializer.save()
             log_activity(user, "task.updated", task, project=task.project)
+            # A changed assignee is a new assignment: tell the new person.
+            new_assignee = serializer.validated_data.get("assignee")
+            new_assignee_id = new_assignee.id if new_assignee is not None else None
+            if new_assignee_id is not None and new_assignee_id != old_assignee_id:
+                if new_assignee_id != user.id:
+                    notify(
+                        new_assignee, "task_assigned",
+                        f"Task assigned: {task.title}",
+                        f"{user.username} assigned '{task.title}' to you in {task.project.name}.",
+                        link=f"/projects/{task.project_id}/tasks/{task.id}",
+                    )
             return
         # A developer may only change the status of their own task.
         changed = set(serializer.validated_data.keys())
@@ -182,8 +204,17 @@ class CommentViewSet(TaskScopedMixin, viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         task = self.get_task()
-        serializer.save(task=task, author=self.request.user)
+        comment = serializer.save(task=task, author=self.request.user)
         log_activity(self.request.user, "task.comment_added", task, project=task.project)
+        # @mentions notify the mentioned users (not the author).
+        for mentioned in comment.mentions.all():
+            if mentioned.id != self.request.user.id:
+                notify(
+                    mentioned, "comment_mention",
+                    f"{self.request.user.username} mentioned you on '{task.title}'",
+                    comment.body[:200],
+                    link=f"/projects/{task.project_id}/tasks/{task.id}",
+                )
 
     def perform_update(self, serializer):
         comment = self.get_object()

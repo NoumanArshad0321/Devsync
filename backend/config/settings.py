@@ -42,6 +42,11 @@ INSTALLED_APPS = [
     "apps.tasks",
     "apps.requirements",
     "apps.intelligence",
+    "apps.sprints",
+    "apps.github_integration",
+    "apps.analytics",
+    "apps.reports",
+    "apps.notifications",
     "apps.common",
 ]
 
@@ -113,6 +118,38 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# ---------------------------------------------------------------------------
+# Media — generated PDF reports are stored under media/reports/.
+# ---------------------------------------------------------------------------
+MEDIA_URL = "/media/"
+MEDIA_ROOT = BASE_DIR / "media"
+
+# ---------------------------------------------------------------------------
+# Phase 5 — Gemini (AI sprint planning) and GitHub token encryption.
+# Keys come from the environment only; they are never hardcoded and
+# never returned by any API response.
+# ---------------------------------------------------------------------------
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
+GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+GITHUB_TOKEN_KEY = os.environ.get("GITHUB_TOKEN_KEY", "")
+
+# ---------------------------------------------------------------------------
+# Email (Phase 5 notifications) — best-effort only. The console backend
+# is the default so a missing SMTP setup can never break the app; set
+# EMAIL_BACKEND to the SMTP backend and EMAIL_HOST to send real mail.
+# ---------------------------------------------------------------------------
+EMAIL_BACKEND = os.environ.get(
+    "EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend"
+)
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "")
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
+EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "True") == "True"
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+DEFAULT_FROM_EMAIL = os.environ.get(
+    "DEFAULT_FROM_EMAIL", "DevSync <noreply@devsync.local>"
+)
 
 # ---------------------------------------------------------------------------
 # Django REST Framework — JWT auth, authenticated by default,

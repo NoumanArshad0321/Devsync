@@ -6,3 +6,9 @@ django-filter==24.2
 dj-database-url==2.2.0
 psycopg[binary]==3.2.1
 python-dotenv==1.0.1
+# Phase 5: PDF reports (ReportLab), GitHub token encryption (cryptography),
+# GitHub REST API + Gemini REST API calls (requests). Gemini is called
+# through its plain REST endpoint, so no Google SDK is needed.
+reportlab==5.1.3
+cryptography==51.0.1
+requests==2.34.2

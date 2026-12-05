@@ -8,25 +8,36 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, type ReactNode } from "react";
-import { FolderKanban, LayoutDashboard, LogOut } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { Bell, FolderKanban, LayoutDashboard, LogOut } from "lucide-react";
 import { useAuth } from "@/lib/auth";
+import { notificationsApi } from "@/lib/services";
 import { cn } from "@/lib/utils";
 import { LoadingState } from "@/components/ui/card";
 
 const NAV = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/projects", label: "Projects", icon: FolderKanban },
+  { href: "/notifications", label: "Notifications", icon: Bell },
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { user, loading, logout } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
+  // Phase 5 — unread notification count for the sidebar badge.
+  // Best-effort: if the call fails the badge just stays hidden.
+  const [unread, setUnread] = useState(0);
 
   useEffect(() => {
     if (!loading && !user) router.replace("/login");
   }, [loading, user, router]);
+
+  useEffect(() => {
+    if (user) {
+      notificationsApi.unreadCount().then(setUnread).catch(() => undefined);
+    }
+  }, [user]);
 
   if (loading || !user) {
     return (
@@ -60,6 +71,11 @@ export function AppShell({ children }: { children: ReactNode }) {
               >
                 <Icon className="h-4 w-4" aria-hidden />
                 {label}
+                {href === "/notifications" && unread > 0 && (
+                  <span className="ml-auto rounded-full bg-amber-500 px-2 py-0.5 text-xs font-semibold text-white">
+                    {unread}
+                  </span>
+                )}
               </Link>
             );
           })}

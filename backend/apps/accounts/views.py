@@ -181,6 +181,15 @@ class OrganizationViewSet(viewsets.ModelViewSet):
             membership.save()
         log_activity(request.user, "organization.member_invited", org,
                      details={"invited": invited.username, "role": membership.role})
+        if created:
+            from apps.notifications.services import notify
+
+            notify(
+                invited, "project_invitation",
+                f"You were invited to {org.name}",
+                f"{request.user.username} invited you to join {org.name} as {membership.role}.",
+                link="/projects",
+            )
         return Response(OrganizationMembershipSerializer(membership).data, status=status.HTTP_201_CREATED)
 
 
